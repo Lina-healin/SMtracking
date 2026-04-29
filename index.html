@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SM Cinema Philippines ScreenX — Box Office Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f8f7f5;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --border-light: rgba(0,0,0,0.06);
+    --text-primary: #1a1a1a;
+    --text-secondary: #6b6b6b;
+    --text-muted: #aaaaaa;
+    --accent: #3a3a3a;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414;
+      --surface: #1e1e1e;
+      --border: rgba(255,255,255,0.1);
+      --border-light: rgba(255,255,255,0.05);
+      --text-primary: #e8e8e8;
+      --text-secondary: #909090;
+      --text-muted: #555;
+      --accent: #c8c8c8;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+  }
+
+  /* ── Password screen ── */
+  #pw-screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--bg);
+  }
+
+  .pw-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem 2rem;
+    width: 320px;
+    text-align: center;
+  }
+
+  .pw-logo {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+  }
+
+  .pw-title {
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 0.4rem;
+  }
+
+  .pw-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 1.8rem;
+  }
+
+  .pw-input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text-primary);
+    font-size: 14px;
+    text-align: center;
+    letter-spacing: 0.1em;
+    outline: none;
+    margin-bottom: 10px;
+    transition: border-color 0.15s;
+  }
+
+  .pw-input:focus { border-color: rgba(0,0,0,0.35); }
+
+  .pw-btn {
+    width: 100%;
+    padding: 10px;
+    background: var(--text-primary);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .pw-btn:hover { opacity: 0.82; }
+
+  .pw-error {
+    font-size: 12px;
+    color: #c0544a;
+    margin-top: 10px;
+    min-height: 18px;
+  }
+
+  /* ── Main app ── */
+  #app { display: none; }
+
+  .topbar {
+    border-bottom: 0.5px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+  }
+
+  .topbar-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .topbar-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .topbar-sep {
+    width: 0.5px;
+    height: 16px;
+    background: var(--border);
+  }
+
+  .main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 28px 40px;
+  }
+
+  /* ── Section label ── */
+  .section-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .divider {
+    border: none;
+    border-top: 0.5px solid var(--border-light);
+    margin: 18px 0;
+  }
+
+  /* ── Metric buttons ── */
+  .metric-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  .metric-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 13px;
+    border: 1px solid;
+    border-radius: 20px;
+    background: transparent;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.13s;
+    color: var(--text-primary);
+    font-family: inherit;
+  }
+
+  .metric-btn.active { color: #fff !important; }
+
+  .metric-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .ctrl-btn {
+    font-size: 11px;
+    padding: 4px 11px;
+    border-radius: 14px;
+    border: 0.5px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.12s;
+  }
+
+  .ctrl-btn:hover { background: var(--border-light); }
+
+  /* ── Film checkboxes ── */
+  .film-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 3px 14px;
+  }
+
+  .film-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    cursor: pointer;
+    padding: 3px 0;
+    user-select: none;
+    font-weight: 500;
+  }
+
+  .film-check input[type=checkbox] {
+    width: 13px;
+    height: 13px;
+    cursor: pointer;
+    flex-shrink: 0;
+    accent-color: #888;
+  }
+
+  .film-dot-sm {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── Chart area ── */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 400px;
+    margin-top: 4px;
+  }
+
+  /* ── X-axis band labels ── */
+  #xAxisBands {
+    display: flex;
+    width: 100%;
+    font-size: 10px;
+    color: var(--text-muted);
+    height: 22px;
+    align-items: center;
+    margin-top: 2px;
+    padding-left: 60px; /* approx y-axis width */
+    border-top: 0.5px solid var(--border-light);
+  }
+
+  .band-cell {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    border-left: 0.5px solid var(--border);
+    padding-left: 5px;
+    height: 100%;
+    font-size: 10px;
+  }
+
+  .band-year {
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+
+  .band-q {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+</style>
+</head>
+<body>
+
+<!-- Password screen -->
+<div id="pw-screen">
+  <div class="pw-card">
+    <div class="pw-logo">SM Cinema · ScreenX</div>
+    <div class="pw-title">Box Office Dashboard</div>
+    <div class="pw-sub">Philippines · 2025–2026</div>
+    <input class="pw-input" type="password" id="pwInput" placeholder="비밀번호 입력" autocomplete="off">
+    <button class="pw-btn" id="pwBtn">입장</button>
+    <div class="pw-error" id="pwError"></div>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="app">
+  <div class="topbar">
+    <span class="topbar-label">SM Cinema</span>
+    <div class="topbar-sep"></div>
+    <span class="topbar-title">Philippines ScreenX — Box Office Dashboard</span>
+  </div>
+
+  <div class="main">
+
+    <!-- Metric selector -->
+    <div class="section-label">지표 선택</div>
+    <div class="metric-row" id="metricBtns">
+      <button class="ctrl-btn" id="metricAll">전체 선택</button>
+      <button class="ctrl-btn" id="metricNone">전체 해제</button>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Film filter -->
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+      <div class="section-label" style="margin-bottom:0;">작품 필터</div>
+      <button class="ctrl-btn" id="selAll">전체 선택</button>
+      <button class="ctrl-btn" id="selNone">전체 해제</button>
+    </div>
+    <div class="film-grid" id="filmChecks"></div>
+
+    <hr class="divider">
+
+    <!-- Chart -->
+    <div class="chart-wrap">
+      <canvas id="mainChart" role="img" aria-label="SM Cinema Philippines ScreenX 작품별 실적 차트 — 개봉일 순 정렬">차트 로딩 중...</canvas>
+    </div>
+
+    <!-- Custom x-axis year/quarter bands -->
+    <div id="xAxisBands"></div>
+
+  </div>
+</div>
+
+<script>
+/* ── Password ── */
+document.getElementById('pwBtn').onclick = checkPw;
+document.getElementById('pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') checkPw(); });
+
+function checkPw() {
+  const val = document.getElementById('pwInput').value.trim();
+  if (val === 'smcinema') {
+    document.getElementById('pw-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    initApp();
+  } else {
+    const err = document.getElementById('pwError');
+    err.textContent = '비밀번호가 올바르지 않습니다.';
+    document.getElementById('pwInput').value = '';
+    setTimeout(() => { err.textContent = ''; }, 2500);
+  }
+}
+
+/* ── App ── */
+function initApp() {
+
+const allFilms = [
+  { title: "Wicked: For Good",           date: "2025-11-19", paid: 10288, shows: 64,  usd: 85954.06,  occ: 59.2 },
+  { title: "Zootopia 2",                 date: "2025-11-26", paid: 1253,  shows: 28,  usd: 11855.25,  occ: 16.6 },
+  { title: "MONSTA X: CONNECT X",        date: "2025-12-03", paid: 28,    shows: 3,   usd: 336.77,    occ: 3.4  },
+  { title: "Top Gun: Maverick (Re-rel.)",date: "2025-12-10", paid: 253,   shows: 14,  usd: 2997.45,   occ: 6.9  },
+  { title: "Avatar: Fire and Ash",       date: "2025-12-17", paid: 14610, shows: 139, usd: 174473.99, occ: 38.7 },
+  { title: "#RUNSEOKJIN EP.TOUR",        date: "2026-01-10", paid: 482,   shows: 2,   usd: 5686.78,   occ: 88.6 },
+  { title: "28 Years Later",             date: "2026-01-14", paid: 374,   shows: 32,  usd: 4418.57,   occ: 4.3  },
+  { title: "Send Help",                  date: "2026-01-28", paid: 360,   shows: 33,  usd: 4205.99,   occ: 4.1  },
+  { title: "Stray Kids: dominATE",       date: "2026-02-04", paid: 1167,  shows: 22,  usd: 13901.77,  occ: 19.5 },
+  { title: "Demon Slayer Infinity Castle",date:"2026-02-20", paid: 641,   shows: 36,  usd: 7717.25,   occ: 6.6  },
+  { title: "Scream 7",                   date: "2026-02-25", paid: 151,   shows: 19,  usd: 1786.30,   occ: 3.0  },
+  { title: "ENHYPEN: WALK THE LINE",     date: "2026-03-05", paid: 1184,  shows: 36,  usd: 16014.96,  occ: 12.1 },
+  { title: "Project Hail Mary",          date: "2026-03-18", paid: 2578,  shows: 68,  usd: 29648.46,  occ: 14.3 },
+  { title: "Super Mario Galaxy Movie",   date: "2026-04-04", paid: 1140,  shows: 43,  usd: 13169.14,  occ: 10.0 },
+  { title: "Lee Cronin's The Mummy",     date: "2026-04-15", paid: 479,   shows: 25,  usd: 3974.47,   occ: 7.2  },
+  { title: "ONE OK ROCK: DETOX TOUR",    date: "2026-04-17", paid: 495,   shows: 14,  usd: 8087.87,   occ: 13.0 },
+];
+
+const filmColors = [
+  "#8fafc8","#8bb89a","#b89b7a","#9a7fb8","#7ab8b2",
+  "#b87a90","#9fb87a","#b8ac7a","#7a90b8","#b87c7a",
+  "#7ab890","#a27ab8","#b8b17a","#7ab1b8","#b89b90","#909bb8"
+];
+
+const metrics = [
+  { key:"paid",  label:"관객수(유료)",      color:"#7aafd4", border:"#4d88b8", pointStyle:"circle",   dash:[]     },
+  { key:"shows", label:"상영회차",          color:"#c48fa8", border:"#a86080", pointStyle:"triangle", dash:[6,3]  },
+  { key:"usd",   label:"USD 박스오피스",    color:"#6db89a", border:"#3d9070", pointStyle:"rect",     dash:[3,3]  },
+  { key:"occ",   label:"객석률(%)",         color:"#d4a96a", border:"#b07830", pointStyle:"star",     dash:[10,4] },
+];
+
+const activeMetrics = new Set(["paid"]);
+const activeFilms   = new Set(allFilms.map(f => f.title));
+
+/* ── Metric buttons ── */
+const mRow = document.getElementById('metricBtns');
+metrics.forEach(m => {
+  const btn = document.createElement('button');
+  btn.className = 'metric-btn' + (activeMetrics.has(m.key) ? ' active' : '');
+  btn.style.borderColor = m.border;
+  if (activeMetrics.has(m.key)) { btn.style.background = m.color; btn.style.color = '#fff'; }
+  btn.dataset.key = m.key;
+
+  const dot = document.createElement('span');
+  dot.className = 'metric-dot';
+  dot.style.background = m.color;
+  btn.appendChild(dot);
+  btn.appendChild(document.createTextNode(m.label));
+
+  btn.onclick = () => {
+    if (activeMetrics.has(m.key)) activeMetrics.delete(m.key);
+    else activeMetrics.add(m.key);
+    refreshMetricBtns(); updateChart();
+  };
+  mRow.appendChild(btn);
+});
+
+document.getElementById('metricAll').onclick = () => {
+  metrics.forEach(m => activeMetrics.add(m.key));
+  refreshMetricBtns(); updateChart();
+};
+document.getElementById('metricNone').onclick = () => {
+  activeMetrics.clear();
+  refreshMetricBtns(); updateChart();
+};
+
+function refreshMetricBtns() {
+  document.querySelectorAll('.metric-btn').forEach(btn => {
+    const m = metrics.find(x => x.key === btn.dataset.key);
+    if (activeMetrics.has(m.key)) {
+      btn.classList.add('active');
+      btn.style.background = m.color;
+      btn.style.color = '#fff';
+    } else {
+      btn.classList.remove('active');
+      btn.style.background = 'transparent';
+      btn.style.color = 'var(--text-primary)';
+    }
+  });
+}
+
+/* ── Film checkboxes ── */
+const filmGrid = document.getElementById('filmChecks');
+allFilms.forEach((f, i) => {
+  const label = document.createElement('label');
+  label.className = 'film-check';
+
+  const cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.checked = true; cb.dataset.title = f.title;
+  cb.onchange = () => {
+    if (cb.checked) activeFilms.add(f.title); else activeFilms.delete(f.title);
+    updateChart(); drawBands();
+  };
+
+  const dot = document.createElement('span');
+  dot.className = 'film-dot-sm';
+  dot.style.background = filmColors[i];
+
+  label.appendChild(cb);
+  label.appendChild(dot);
+  label.appendChild(document.createTextNode(f.title));
+  filmGrid.appendChild(label);
+});
+
+document.getElementById('selAll').onclick = () => {
+  document.querySelectorAll('#filmChecks input').forEach(cb => { cb.checked = true; activeFilms.add(cb.dataset.title); });
+  updateChart(); drawBands();
+};
+document.getElementById('selNone').onclick = () => {
+  document.querySelectorAll('#filmChecks input').forEach(cb => { cb.checked = false; activeFilms.delete(cb.dataset.title); });
+  updateChart(); drawBands();
+};
+
+/* ── Helpers ── */
+function getFiltered() { return allFilms.filter(f => activeFilms.has(f.title)); }
+
+function getQuarter(dateStr) {
+  const m = parseInt(dateStr.slice(5,7));
+  return Math.ceil(m / 3);
+}
+
+function getYearShort(dateStr) {
+  return "'" + dateStr.slice(2,4);
+}
+
+function getMonthShort(dateStr) {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return months[parseInt(dateStr.slice(5,7)) - 1];
+}
+
+/* ── X-axis labels: "Title\n'25 Nov" two-line ── */
+function makeLabel(f) {
+  return [f.title, getYearShort(f.date) + ' ' + getMonthShort(f.date)];
+}
+
+/* ── Quarter band row below chart ── */
+function drawBands() {
+  const filtered = getFiltered();
+  const bandsEl = document.getElementById('xAxisBands');
+  bandsEl.innerHTML = '';
+  if (!filtered.length) return;
+
+  // group consecutive films by year+quarter
+  const groups = [];
+  filtered.forEach(f => {
+    const yr = getYearShort(f.date);
+    const q  = 'Q' + getQuarter(f.date);
+    const key = yr + q;
+    if (!groups.length || groups[groups.length-1].key !== key) {
+      groups.push({ key, yr, q, count: 1 });
+    } else {
+      groups[groups.length-1].count++;
+    }
+  });
+
+  const total = filtered.length;
+  groups.forEach(g => {
+    const cell = document.createElement('div');
+    cell.className = 'band-cell';
+    cell.style.width = (g.count / total * 100) + '%';
+    cell.innerHTML = `<span class="band-year">${g.yr}</span><span class="band-q">${g.q}</span>`;
+    bandsEl.appendChild(cell);
+  });
+}
+
+/* ── Chart.js datasets ── */
+function buildDatasets(filtered) {
+  return metrics.filter(m => activeMetrics.has(m.key)).map(m => ({
+    label: m.label,
+    data: filtered.map(f => f[m.key]),
+    borderColor: m.border,
+    backgroundColor: m.color + '18',
+    pointBackgroundColor: m.color,
+    pointBorderColor: m.border,
+    pointStyle: m.pointStyle,
+    pointRadius: 5,
+    pointHoverRadius: 8,
+    borderDash: m.dash,
+    borderWidth: 1.5,
+    tension: 0.3,
+    fill: false,
+    yAxisID: activeMetrics.size > 1 ? 'y_' + m.key : 'y',
+  }));
+}
+
+function buildScales(filtered) {
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const tickColor = isDark ? '#666' : '#bbb';
+  const labelColor = isDark ? '#d0d0d0' : '#2a2a2a';
+  const subColor   = isDark ? '#606060' : '#aaaaaa';
+
+  const scales = {
+    x: {
+      ticks: {
+        autoSkip: false,
+        maxRotation: 50,
+        minRotation: 30,
+        font: (ctx) => {
+          const label = ctx.tick && ctx.tick.label;
+          if (Array.isArray(label)) {
+            return ctx.index === 0 ? { size: 11 } : { size: 11 };
+          }
+          return { size: 11 };
+        },
+        color: (ctx) => {
+          const raw = ctx.tick && ctx.tick.label;
+          if (Array.isArray(raw)) {
+            return [labelColor, subColor];
+          }
+          return labelColor;
+        },
+      },
+      grid: { color: gridColor },
+    }
+  };
+
+  const activeList = metrics.filter(m => activeMetrics.has(m.key));
+  if (activeList.length === 1) {
+    const m = activeList[0];
+    scales['y'] = {
+      position: 'left',
+      ticks: { color: m.border, font: { size: 11 } },
+      grid: { color: gridColor },
+      title: { display: true, text: m.label, color: m.border, font: { size: 11 } }
+    };
+  } else {
+    activeList.forEach((m, i) => {
+      scales['y_' + m.key] = {
+        position: i % 2 === 0 ? 'left' : 'right',
+        ticks: { color: m.border, font: { size: 10 } },
+        grid: { drawOnChartArea: i === 0, color: gridColor },
+        title: { display: true, text: m.label, color: m.border, font: { size: 10 } }
+      };
+    });
+  }
+  return scales;
+}
+
+/* ── Init chart ── */
+const filtered0 = getFiltered();
+const ctx = document.getElementById('mainChart').getContext('2d');
+let chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: filtered0.map(makeLabel),
+    datasets: buildDatasets(filtered0)
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: (items) => {
+            const f = getFiltered()[items[0].dataIndex];
+            return f ? f.title + '  (' + f.date + ')' : '';
+          },
+          label: (item) => {
+            const m = metrics.find(x => x.label === item.dataset.label);
+            const v = item.raw;
+            if (m.key === 'usd')   return '  ' + m.label + ': $' + v.toLocaleString(undefined,{maximumFractionDigits:0});
+            if (m.key === 'occ')   return '  ' + m.label + ': ' + v.toFixed(1) + '%';
+            return '  ' + m.label + ': ' + v.toLocaleString();
+          }
+        }
+      }
+    },
+    scales: buildScales(filtered0)
+  }
+});
+
+drawBands();
+
+function updateChart() {
+  const filtered = getFiltered();
+  chart.data.labels   = filtered.map(makeLabel);
+  chart.data.datasets = buildDatasets(filtered);
+  chart.options.scales = buildScales(filtered);
+  chart.update();
+  drawBands();
+}
+
+} // end initApp
+</script>
+</body>
+</html>
